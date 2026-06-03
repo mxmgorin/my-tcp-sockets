@@ -9,10 +9,20 @@ pub async fn do_handshake(
     tcp_client_name: &str,
     tcp_stream: TcpStream,
     server_name: String,
+    accept_invalid_certs: bool,
 ) -> Result<TlsStream<TcpStream>, String> {
-    let config = my_tls::tokio_rustls::rustls::ClientConfig::builder()
-        .with_root_certificates(ROOT_CERT_STORE.clone())
-        .with_no_client_auth();
+    let config = if accept_invalid_certs {
+        // Trust any server certificate (self-signed / expired). DANGER: no MITM
+        // protection — see `my_tls::insecure_server_cert_verifier`.
+        my_tls::tokio_rustls::rustls::ClientConfig::builder()
+            .dangerous()
+            .with_custom_certificate_verifier(my_tls::insecure_server_cert_verifier())
+            .with_no_client_auth()
+    } else {
+        my_tls::tokio_rustls::rustls::ClientConfig::builder()
+            .with_root_certificates(ROOT_CERT_STORE.clone())
+            .with_no_client_auth()
+    };
 
     let connector = my_tls::tokio_rustls::TlsConnector::from(Arc::new(config));
     let domain = ServerName::try_from(server_name);
